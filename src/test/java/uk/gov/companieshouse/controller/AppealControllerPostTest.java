@@ -1,6 +1,8 @@
 package uk.gov.companieshouse.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -16,15 +18,15 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 import uk.gov.companieshouse.model.Appeal;
 import uk.gov.companieshouse.model.Attachment;
@@ -40,7 +42,7 @@ class AppealControllerPostTest {
     private static final String TEST_COMPANY_ID = "12345678";
     private static final String TEST_RESOURCE_ID = "1";
 
-    @MockBean
+    @MockitoBean
     private AppealService appealService;
 
     @Autowired
@@ -89,6 +91,19 @@ class AppealControllerPostTest {
                 .andExpect(header().string(HttpHeaders.LOCATION, "http://localhost/companies/12345678/appeals/"
                 + TEST_RESOURCE_ID));
         }
+    }
+
+    @Test
+    void whenPathCompanyNumberDoesNotMatchBody_return400() throws Exception {
+
+        mockMvc.perform(post(APPEALS_URI, "SC999999")
+            .contentType(MediaType.APPLICATION_JSON_VALUE)
+            .headers(createHttpHeaders())
+            .content(validAppeal))
+            .andExpect(status().isBadRequest())
+            .andExpect(content().string("company-number in path does not match companyNumber in request body"));
+
+        verify(appealService, never()).saveAppeal(any(), any());
     }
 
     @Test

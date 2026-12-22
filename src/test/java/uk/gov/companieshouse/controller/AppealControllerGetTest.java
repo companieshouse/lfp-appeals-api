@@ -13,15 +13,17 @@ import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 import uk.gov.companieshouse.model.Appeal;
 import uk.gov.companieshouse.model.CreatedBy;
@@ -33,6 +35,7 @@ import uk.gov.companieshouse.service.EmailService;
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@ExtendWith(MockitoExtension.class)
 class AppealControllerGetTest {
 
     private final String APPEALS_URI = "/companies/{company-id}/appeals";
@@ -40,7 +43,7 @@ class AppealControllerGetTest {
     private final String TEST_COMPANY_ID = "12345678";
     private final String TEST_PENALTY_ID = "A1234567";
 
-    @MockBean
+    @MockitoBean
     private AppealService appealService;
 
     @Mock
@@ -54,11 +57,12 @@ class AppealControllerGetTest {
     @Test
     void whenAppealExistsById_return200() throws Exception {
 
-        when(appealService.getAppeal(any(String.class))).thenReturn(Optional.of(getValidOtherAppeal()));
+        when(appealService.getAppeal(any(String.class), any(String.class))).thenReturn(Optional.of(getValidOtherAppeal()));
 
         final String validAppeal = asJsonString();
 
         mockMvc.perform(get(APPEALS_URI + "/{id}", TEST_COMPANY_ID, TEST_RESOURCE_ID)
+            .header("ERIC-identity", "user-1")
             .contentType(MediaType.APPLICATION_JSON_VALUE))
             .andExpect(status().isOk())
             .andExpect(content().json(validAppeal));
@@ -67,9 +71,10 @@ class AppealControllerGetTest {
     @Test
     void whenAppealDoesNotExistById_return404() throws Exception {
 
-        when(appealService.getAppeal(any(String.class))).thenReturn(Optional.empty());
+        when(appealService.getAppeal(any(String.class), any(String.class))).thenReturn(Optional.empty());
 
         mockMvc.perform(get(APPEALS_URI + "/{id}", TEST_COMPANY_ID, TEST_RESOURCE_ID)
+            .header("ERIC-identity", "user-1")
             .contentType(MediaType.APPLICATION_JSON_VALUE))
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$").doesNotExist());
@@ -84,6 +89,7 @@ class AppealControllerGetTest {
 
         mockMvc.perform(get(APPEALS_URI, TEST_COMPANY_ID)
             .queryParam("penaltyReference", TEST_PENALTY_ID)
+            .header("ERIC-identity", "user-1")
             .contentType(MediaType.APPLICATION_JSON_VALUE))
             .andExpect(status().isOk())
             .andExpect(content().json(validAppeal));
@@ -96,11 +102,44 @@ class AppealControllerGetTest {
 
         mockMvc.perform(get(APPEALS_URI, TEST_COMPANY_ID)
             .queryParam("penaltyReference", TEST_PENALTY_ID)
+            .header("ERIC-identity", "user-1")
             .contentType(MediaType.APPLICATION_JSON_VALUE))
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$").doesNotExist());
     }
 
+    @Test
+    void whenEricIdentityBlankOnGetById_return401() throws Exception {
+
+        mockMvc.perform(get(APPEALS_URI + "/{id}", TEST_COMPANY_ID, TEST_RESOURCE_ID)
+            .header("ERIC-identity", " "))
+            .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void whenEricIdentityBlankOnGetByPenalty_return401() throws Exception {
+
+        mockMvc.perform(get(APPEALS_URI, TEST_COMPANY_ID)
+            .queryParam("penaltyReference", TEST_PENALTY_ID)
+            .header("ERIC-identity", " "))
+            .andExpect(status().isUnauthorized());
+    }
+    
+    @Test
+    void whenEricIdentityNotPresentOnGetByPenalty_return400() throws Exception {
+
+        mockMvc.perform(get(APPEALS_URI, TEST_COMPANY_ID)
+                .queryParam("penaltyReference", TEST_PENALTY_ID))
+            .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void whenEricIdentityNotPresentOnGetById_return400() throws Exception {
+
+        mockMvc.perform(get(APPEALS_URI + "/{id}", TEST_COMPANY_ID, TEST_RESOURCE_ID))
+            .andExpect(status().isBadRequest());
+    }
+    
     private String asJsonString() {
         try {
             Appeal appeal = mapper.readValue(new File("src/test/resources/data/validAppeal.json"), Appeal.class);
