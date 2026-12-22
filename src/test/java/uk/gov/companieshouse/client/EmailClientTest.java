@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -56,6 +57,7 @@ class EmailClientTest {
     void testSendEmailSuccess() throws Exception {
         // Arrange
         SendEmail sendEmail = mock(SendEmail.class);
+        when(sendEmail.getMessageId()).thenReturn("message-id");
         when(apiResponse.getStatusCode()).thenReturn(200);
         when(emailPost.execute()).thenReturn(apiResponse);
 
@@ -64,15 +66,20 @@ class EmailClientTest {
 
         // Assert
         verify(emailPost, times(1)).execute();
+        verify(sendEmail).getMessageId();
+        verify(sendEmail, never()).getJsonData();
     }
 
     @Test
     void testSendEmailThrowsEmailSendException() throws Exception {
         // Arrange
         SendEmail sendEmail = mock(SendEmail.class);
+        when(sendEmail.getMessageId()).thenReturn("message-id");
         when(emailPost.execute()).thenThrow(ApiErrorResponseException.class);
 
         // Act & Assert
         assertThrows(EmailSendException.class, () -> emailClient.sendEmail(sendEmail));
+        verify(sendEmail, times(2)).getMessageId();
+        verify(sendEmail, never()).getJsonData();
     }
 }

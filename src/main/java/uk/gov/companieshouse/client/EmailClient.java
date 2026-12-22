@@ -34,15 +34,15 @@ public class EmailClient {
         var requestId = getRequestId().orElse(UUID.randomUUID().toString());
         try {
             internalApiClient.getHttpClient().setRequestId(requestId);
-            LOGGER.info(format("Sending email with request id: %s and data: %s",
-                requestId, sendEmail.getJsonData()));
+            LOGGER.info(format("Sending email with request id: %s and message id: %s",
+                requestId, sendEmail.getMessageId()));
             var emailHandler = internalApiClient.sendEmailHandler();
             var emailPost = emailHandler.postSendEmail("/send-email", sendEmail);
             ApiResponse<Void> response = emailPost.execute();
             LOGGER.info(format("Posted '%s' email to CHS Kafka API: Response %d, Request ID: %s",
                 sendEmail.getMessageType(), response.getStatusCode(), requestId));
         } catch (ApiErrorResponseException ex) {
-            LOGGER.error(String.format("Error sending email with  data: %s and request-id: %s", sendEmail.getJsonData(), requestId), ex);
+            LOGGER.error(String.format("Error sending email with message id: %s and request-id: %s", sendEmail.getMessageId(), requestId), ex);
             throw new EmailSendException(ex.getMessage());
         }
     }
