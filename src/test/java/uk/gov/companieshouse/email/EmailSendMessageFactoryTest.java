@@ -20,6 +20,8 @@ import uk.gov.companieshouse.environment.exception.EnvironmentVariableException;
 import uk.gov.companieshouse.exception.ServiceException;
 import uk.gov.companieshouse.model.Appeal;
 import uk.gov.companieshouse.model.CreatedBy;
+import uk.gov.companieshouse.model.IllnessReason;
+import uk.gov.companieshouse.model.OtherReason;
 import uk.gov.companieshouse.model.Reason;
 import uk.gov.companieshouse.model.Region;
 import uk.gov.companieshouse.service.CompanyProfileService;
@@ -121,6 +123,10 @@ class EmailSendMessageFactoryTest {
         assertTrue(jsonData.getString(SUBJECT).contains(LFP_APPEAL_INTERNAL_EMAIL_SUBJECT));
         assertEquals(TestData.COMPANY_NAME, jsonData.getString(COMPANY_NAME));
         assertEquals(TestData.COMPANY_NUMBER, jsonData.getString(COMPANY_NUMBER));
+        JSONObject attachment = jsonData.getJSONObject("reasons").getJSONObject("other")
+            .getJSONArray("attachments").getJSONObject(0);
+        assertEquals(TestData.ATTACHMENT_NAME, attachment.getString("name"));
+        assertEquals(TestData.ATTACHMENT_URL + "&a=" + TestData.ID, attachment.getString("url"));
     }
 
     @Test
@@ -146,6 +152,48 @@ class EmailSendMessageFactoryTest {
         assertTrue(jsonData.getString(SUBJECT).contains(LFP_APPEAL_INTERNAL_EMAIL_SUBJECT));
         assertEquals(REGION_COMPANY_NUMBER, jsonData.getString(COMPANY_NAME));
         assertEquals(REGION_COMPANY_NUMBER, jsonData.getString(COMPANY_NUMBER));
+    }
+
+    @Test
+    void internalEmailWithOmittedOtherAttachmentsContainsEmptyArray() throws JSONException {
+        OtherReason otherReason = new OtherReason();
+        otherReason.setTitle(TestData.TITLE);
+        otherReason.setDescription(TestData.DESCRIPTION);
+        appeal.getReason().setOther(otherReason);
+
+        assertEmptyAttachments("other");
+    }
+
+    @Test
+    void internalEmailWithOmittedIllnessAttachmentsContainsEmptyArray() throws JSONException {
+        IllnessReason illnessReason = new IllnessReason();
+        illnessReason.setIllPerson(TestData.ILL_PERSON);
+        illnessReason.setIllnessStart(TestData.ILLNESS_START);
+        illnessReason.setIllnessImpactFurtherInformation(TestData.ILLNESS_IMPACT_FURTHER_INFORMATION);
+        Reason reason = new Reason();
+        reason.setIllness(illnessReason);
+        appeal.setReason(reason);
+
+        assertEmptyAttachments("illness");
+    }
+
+    @Test
+    void internalEmailWithEmptyAttachmentsContainsEmptyArray() throws JSONException {
+        appeal.getReason().getOther().setAttachments(java.util.Collections.emptyList());
+
+        assertEmptyAttachments("other");
+    }
+
+    private void assertEmptyAttachments(String reasonType) throws JSONException {
+        CompanyProfileApi companyProfile = new CompanyProfileApi();
+        companyProfile.setCompanyName(TestData.COMPANY_NAME);
+        when(companyProfileService.getCompanyProfile(TestData.COMPANY_NUMBER)).thenReturn(companyProfile);
+        when(environmentReader.getMandatoryString(DEFAULT_TEAM_EMAIL)).thenReturn(DEFAULT_EXAMPLE_COM);
+
+        SendEmail sendEmail = emailSendMessageFactory.createMessage(appeal, LFP_APPEAL_SUBMISSION_INTERNAL_MESSAGE_TYPE);
+        JSONObject jsonData = new JSONObject(sendEmail.getJsonData());
+        assertEquals(0, jsonData.getJSONObject("reasons").getJSONObject(reasonType)
+            .getJSONArray("attachments").length());
     }
 
     @DisplayName("Unsuccessfully send emails due to EnvironmentVariableException thrown when determining region email address")
