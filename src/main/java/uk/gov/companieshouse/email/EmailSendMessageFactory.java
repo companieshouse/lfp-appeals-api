@@ -174,23 +174,26 @@ public class EmailSendMessageFactory {
     /**
      * Add any attachment links to be added to the email.
      *
-     * @param list The appeal information used to compose the internal/confirmation emails.
+     * @param appealId The appeal identifier to add to attachment links.
+     * @param attachments The attachments to include, if any.
      * @return JSON array containing any links to attachments.
      */
     private JSONArray addAttachments(String appealId, List<Attachment> attachments) {
 
         var attachmentArray = new JSONArray();
 
-        attachments.forEach(a -> {
-            var jsonAttachments = new JSONObject();
-            try {
-                jsonAttachments.put("name", a.getName());
-                jsonAttachments.put("url", a.getUrl() + "&a=" + appealId);
-            } catch (JSONException e) {
-                throw new JsonException(EXCEPTION_ERROR, e);
-            }
-            attachmentArray.put(jsonAttachments);
-        });
+        if (attachments != null) {
+            attachments.forEach(a -> {
+                var jsonAttachments = new JSONObject();
+                try {
+                    jsonAttachments.put("name", a.getName());
+                    jsonAttachments.put("url", a.getUrl() + "&a=" + appealId);
+                } catch (JSONException e) {
+                    throw new JsonException(EXCEPTION_ERROR, e);
+                }
+                attachmentArray.put(jsonAttachments);
+            });
+        }
 
         return attachmentArray;
     }

@@ -37,10 +37,7 @@ public class OtherReason {
     }
 
     public void setAttachments(final List<Attachment> attachments) {
-        if (attachments == null) {
-            this.attachments = Collections.emptyList();
-        }
-        this.attachments = attachments;
+        this.attachments = attachments == null ? Collections.emptyList() : attachments;
     }
 
 }
