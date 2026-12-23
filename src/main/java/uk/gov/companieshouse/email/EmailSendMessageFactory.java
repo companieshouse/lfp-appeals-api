@@ -16,9 +16,7 @@ import uk.gov.companieshouse.model.Attachment;
 import uk.gov.companieshouse.model.Region;
 import uk.gov.companieshouse.service.CompanyProfileService;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -109,10 +107,6 @@ public class EmailSendMessageFactory {
         } catch (JSONException e) {
             throw new JsonException(EXCEPTION_ERROR, e);
         }
-
-        Map<String, Object> logMap = new HashMap<>();
-        logMap.put("emailContent", jsonEmailContent.toString());
-        LOGGER.debugContext(penaltyIdentifier.getPenaltyReference(), "Email Contents", logMap);
 
         return jsonEmailContent.toString();
     }
